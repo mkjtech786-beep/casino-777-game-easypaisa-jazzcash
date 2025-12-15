@@ -1,0 +1,99 @@
+<h1>🎨 Color Prediction Game</h1>
+<div>Coins: <span id="coins">0</span></div>
+<div>Period: <span id="period">001</span></div>
+<div>⏱️ <span id="time">10</span>s</div>
+
+<h3>Bet Amount</h3>
+<input id="bet" placeholder="Enter Bet Amount">
+
+<h3>Choose Color</h3>
+<button onclick="selectColor('RED')">RED</button>
+<button onclick="selectColor('GREEN')">GREEN</button>
+<button onclick="selectColor('VIOLET')">VIOLET</button>
+
+<h3>Choose Size</h3>
+<button onclick="selectSize('BIG')">BIG</button>
+<button onclick="selectSize('SMALL')">SMALL</button>
+
+<h3>Deposit Request</h3>
+<input id="depositAmount" placeholder="Amount">
+<input id="depositPhone" placeholder="Phone Number">
+<input id="tid" placeholder="TID">
+<button onclick="depositRequest()">Send Deposit</button>
+
+<h3>Withdraw Request</h3>
+<input id="withdrawAmount" placeholder="Amount">
+<input id="withdrawPhone" placeholder="Phone Number">
+<button onclick="withdrawRequest()">Send Withdraw</button>
+
+<h3>Last 10 Results</h3>
+<div id="history"></div>
+
+<script type="module">
+import { auth, db } from "./firebase.js";
+import { doc, onSnapshot, updateDoc, increment, addDoc, collection, serverTimestamp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+
+let coins=0, period=1, time=10, selectedColor="", selectedSize="";
+const historyArr = [];
+
+onSnapshot(doc(db,"users",auth.currentUser.uid), d=>{
+  coins=d.data().coins;
+  document.getElementById("coins").innerText=coins;
+});
+
+// SELECT FUNCTIONS
+window.selectColor=(c)=>{ selectedColor=c; };
+window.selectSize=(s)=>{ selectedSize=s; };
+
+// AUTO GAME
+setInterval(()=>{
+  time--;
+  document.getElementById("time").innerText=time;
+  if(time===0){
+    playRound();
+    time=10;
+    period++;
+    document.getElementById("period").innerText=String(period).padStart(3,"0");
+  }
+},1000);
+
+function getColor(n){ if([1,3,7,9].includes(n)) return "GREEN"; if([2,4,6,8].includes(n)) return "RED"; return "VIOLET"; }
+function getSize(n){ return n>=5 ? "BIG":"SMALL"; }
+
+function playRound(){
+  const bet = parseInt(document.getElementById("bet").value);
+  if(!bet || bet>coins) return;
+
+  const num=Math.floor(Math.random()*10);
+  const color=getColor(num);
+  const size=getSize(num);
+  let win = (selectedColor===color || selectedSize===size);
+
+  if(win){ coins+=bet; } else { coins-=bet; }
+  updateDoc(doc(db,"users",auth.currentUser.uid),{ coins });
+
+  historyArr.push(`${num} ${color} ${size} ${win?'WIN':'LOSE'}`);
+  if(historyArr.length>10) historyArr.shift();
+  document.getElementById("history").innerHTML=historyArr.join("<br>");
+}
+
+// DEPOSIT
+window.depositRequest=async()=>{
+  const amount=parseInt(document.getElementById("depositAmount").value);
+  const phone=document.getElementById("depositPhone").value;
+  const tid=document.getElementById("tid").value;
+  if(!amount || !phone || !tid) return alert("Fill all fields");
+  await addDoc(collection(db,"deposits"),{uid:auth.currentUser.uid,amount,phone,tid,status:"pending",time:serverTimestamp()});
+  alert("Deposit request sent ✅");
+};
+
+// WITHDRAW
+window.withdrawRequest=async()=>{
+  const amount=parseInt(document.getElementById("withdrawAmount").value);
+  const phone=document.getElementById("withdrawPhone").value;
+  if(!amount || !phone) return alert("Fill all fields");
+  if(coins<amount) return alert("❌ Not enough coins");
+  await addDoc(collection(db,"withdraws"),{uid:auth.currentUser.uid,amount,phone,status:"pending",time:serverTimestamp()});
+  alert("Withdraw request sent ✅");
+};
+</script>

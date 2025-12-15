@@ -1,0 +1,28 @@
+<h2>Login / Register</h2>
+<input id="email" placeholder="Email">
+<input id="password" placeholder="Password">
+<button onclick="register()">Register</button>
+<button onclick="login()">Login</button>
+
+<script type="module">
+import { auth, db } from "./firebase.js";
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
+import { doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+
+window.register = async () => {
+  const res = await createUserWithEmailAndPassword(auth,email.value,password.value);
+  await setDoc(doc(db,"users",res.user.uid),{
+    email: res.user.email,
+    coins: 1000,
+    role: "user"
+  });
+  alert("Account Created ✅");
+};
+
+window.login = async () => {
+  const res = await signInWithEmailAndPassword(auth,email.value,password.value);
+  const snap = await getDoc(doc(db,"users",res.user.uid));
+  if(snap.data().role === "admin") location.href="admin.html";
+  else location.href="game.html";
+};
+</script>

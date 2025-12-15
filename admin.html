@@ -1,0 +1,62 @@
+<h1>ADMIN PANEL</h1>
+
+<h3>Users</h3>
+<div id="users"></div>
+
+<h3>Deposit Requests</h3>
+<div id="deposits"></div>
+
+<h3>Withdraw Requests</h3>
+<div id="withdraws"></div>
+
+<script type="module">
+import { db } from "./firebase.js";
+import { collection, onSnapshot, doc, updateDoc, increment } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+
+// USERS
+onSnapshot(collection(db,"users"),snap=>{
+  users.innerHTML="";
+  snap.forEach(d=>{
+    users.innerHTML+=`
+    <div>${d.data().email} | Coins: ${d.data().coins}
+      <button onclick="updateCoins('${d.id}',100)">+100</button>
+      <button onclick="updateCoins('${d.id}',-100)">-100</button>
+    </div>`;
+  });
+});
+window.updateCoins=(uid,amt)=> updateDoc(doc(db,"users",uid),{coins:increment(amt)});
+
+// DEPOSITS
+onSnapshot(collection(db,"deposits"),snap=>{
+  deposits.innerHTML="";
+  snap.forEach(d=>{
+    const r=d.data();
+    if(r.status==="pending"){
+      deposits.innerHTML+=`<div>
+        ${r.uid} | ${r.amount} | ${r.phone} | ${r.tid}
+        <button onclick="approveDep('${d.id}','${r.uid}',${r.amount})">Approve</button>
+        <button onclick="rejectDep('${d.id}')">Reject</button>
+      </div>`;
+    }
+  });
+});
+window.approveDep=(id,uid,amt)=>{updateDoc(doc(db,"deposits",id),{status:"approved"}); updateDoc(doc(db,"users",uid),{coins:increment(amt)});};
+window.rejectDep=(id)=>updateDoc(doc(db,"deposits",id),{status:"rejected"});
+
+// WITHDRAWS
+onSnapshot(collection(db,"withdraws"),snap=>{
+  withdraws.innerHTML="";
+  snap.forEach(d=>{
+    const r=d.data();
+    if(r.status==="pending"){
+      withdraws.innerHTML+=`<div>
+        ${r.uid} | ${r.amount} | ${r.phone}
+        <button onclick="approveWith('${d.id}','${r.uid}',${r.amount})">Approve</button>
+        <button onclick="rejectWith('${d.id}')">Reject</button>
+      </div>`;
+    }
+  });
+});
+window.approveWith=(id,uid,amt)=>{updateDoc(doc(db,"withdraws",id),{status:"approved"}); updateDoc(doc(db,"users",uid),{coins:increment(-amt)});};
+window.rejectWith=(id)=>updateDoc(doc(db,"withdraws",id),{status:"rejected"});
+</script>
